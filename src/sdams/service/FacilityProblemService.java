@@ -92,17 +92,53 @@ public class FacilityProblemService
         return results;
     }
 
-    public void updateStatus(String problemId,
-                             ProblemStatus status) {
+    public void updateStatus(String problemId, ProblemStatus status) {
+        FacilityProblem problem = requireProblem(problemId);
+        saveProgress(problem, status, problem.getRemarks());
+    }
 
-        FacilityProblem problem = getById(problemId);
+    public void updateProgress(String problemId, ProblemStatus status, String remarks) {
+        saveProgress(requireProblem(problemId), status, remarks);
+    }
 
-        if (problem == null || status == null) {
-            throw new InvalidInputException(
-                    "Invalid problem or status.");
+    private void saveProgress(FacilityProblem problem, ProblemStatus status, String remarks) {
+        problem.setStatus(status);
+        problem.setRemarks(remarks);
+        update(problem);
+    }
+
+    @Override
+    public void update(FacilityProblem problem) {
+        ProblemStatus current = requireProblem(problem.getId()).getStatus();
+        ProblemStatus requested = problem.getStatus();
+        if (requested == null || (requested != current && requested != nextStatus(current))) {
+            throw new InvalidInputException("Status must progress from REPORTED to IN_PROGRESS to RESOLVED.");
         }
 
-        problem.setStatus(status);
-        update(problem);
+        String remarks = problem.getRemarks() == null ? "" : problem.getRemarks();
+        if (remarks.contains("|") || remarks.contains("\n") || remarks.contains("\r")) {
+            throw new InvalidInputException("Enter single-line remarks without the | character.");
+        }
+        if (requested == ProblemStatus.RESOLVED && remarks.isBlank()) {
+            throw new InvalidInputException("Enter remarks before saving a resolved problem.");
+        }
+        problem.setRemarks(remarks.strip());
+        super.update(problem);
+    }
+
+    public static ProblemStatus nextStatus(ProblemStatus status) {
+        return switch (status) {
+            case REPORTED -> ProblemStatus.IN_PROGRESS;
+            case IN_PROGRESS -> ProblemStatus.RESOLVED;
+            case RESOLVED -> null;
+        };
+    }
+
+    private FacilityProblem requireProblem(String id) {
+        FacilityProblem problem = getById(id);
+        if (problem == null) {
+            throw new InvalidInputException("Facility problem not found.");
+        }
+        return problem;
     }
 }
