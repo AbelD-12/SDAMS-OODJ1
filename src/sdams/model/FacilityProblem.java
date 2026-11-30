@@ -12,6 +12,7 @@ public class FacilityProblem implements Storable {
     private String description;
     private LocalDate date;
     private ProblemStatus status;
+    private String remarks = "";
 
     public FacilityProblem(String problemId, String instructorId,
                            String facilityName, String description,
@@ -66,6 +67,14 @@ public class FacilityProblem implements Storable {
         this.status = status;
     }
 
+    public String getRemarks() {
+        return remarks;
+    }
+
+    public void setRemarks(String remarks) {
+        this.remarks = remarks;
+    }
+
     @Override
     public String toFileString() {
         return String.join("|",
@@ -74,16 +83,17 @@ public class FacilityProblem implements Storable {
                 facilityName,
                 description,
                 date.toString(),
-                status.name());
+                status.name(),
+                remarks);
     }
 
     public static FacilityProblem fromFileString(String line) {
 
         String[] p = line.split("\\|", -1);
 
-        if (p.length != 6) throw new IllegalArgumentException("Invalid facility problem record.");
+        if (p.length != 6 && p.length != 7) throw new IllegalArgumentException("Invalid facility problem record.");
 
-        return new FacilityProblem(
+        FacilityProblem problem = new FacilityProblem(
                 p[0],
                 p[1],
                 p[2],
@@ -91,6 +101,10 @@ public class FacilityProblem implements Storable {
                 LocalDate.parse(p[4]),
                 ProblemStatus.valueOf(p[5])
         );
+        if (p.length == 7) {
+            problem.setRemarks(p[6]);
+        }
+        return problem;
     }
 
     @Override
