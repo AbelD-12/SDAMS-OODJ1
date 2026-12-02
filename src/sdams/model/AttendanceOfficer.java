@@ -1,13 +1,12 @@
 package sdams.model;
 
 import sdams.enums.Role;
-import javax.swing.JOptionPane;
+import sdams.ui.attendance.AttendanceDashboard;
 
 public class AttendanceOfficer extends User {
 
     public AttendanceOfficer(String id, String name, String username,
                              String password, String email, String phone) {
-
         super(id, name, username, password, email, phone);
     }
 
@@ -18,10 +17,7 @@ public class AttendanceOfficer extends User {
 
     @Override
     public void showDashboard() {
-
-        JOptionPane.showMessageDialog(
-                null,
-                "Attendance Dashboard"
-        );
+        AttendanceDashboard dashboard = new AttendanceDashboard();
+        dashboard.setVisible(true);
     }
 }
