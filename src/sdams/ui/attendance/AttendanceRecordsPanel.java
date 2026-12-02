@@ -1,7 +1,9 @@
 package sdams.ui.attendance;
 
 import sdams.model.Attendance;
+import sdams.model.ClassSession;
 import sdams.service.AttendanceService;
+import sdams.service.ClassService;
 import sdams.ui.common.UITheme;
 
 import javax.swing.*;
@@ -12,197 +14,221 @@ import java.util.List;
 public class AttendanceRecordsPanel extends JPanel {
 
     private final AttendanceService attendanceService;
+    private final ClassService classService;
 
-    private final JTextField txtSearch;
-    private final JButton btnSearch;
-    private final JButton btnClear;
     private final DefaultTableModel tableModel;
     private final JTable table;
+
+    private final JTextField searchField;
+    private final JTextField instructorField;
+    private final JTextField disciplineField;
+    private final JComboBox<String> statusComboBox;
+    private final JTextField dateField;
 
     public AttendanceRecordsPanel() {
 
         attendanceService = new AttendanceService();
+        classService = new ClassService();
 
         setLayout(new BorderLayout(10, 10));
+        setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
 
-        add(
-                UITheme.createTitle("Attendance Records"),
-                BorderLayout.NORTH
-        );
+        JLabel title = UITheme.createTitle("Attendance Records");
 
-        JPanel mainPanel =
-                new JPanel(new BorderLayout(10, 10));
+        JPanel topPanel = new JPanel(new BorderLayout(10, 10));
+        topPanel.add(title, BorderLayout.NORTH);
 
-        // =========================
-        // SEARCH PANEL
-        // =========================
+        JPanel filterPanel = new JPanel(new GridBagLayout());
+        GridBagConstraints gbc = new GridBagConstraints();
 
-        JPanel searchPanel =
-                new JPanel(new FlowLayout(FlowLayout.LEFT));
+        gbc.insets = new Insets(5, 5, 5, 5);
+        gbc.fill = GridBagConstraints.HORIZONTAL;
 
-        txtSearch = new JTextField(20);
+        searchField = new JTextField(12);
+        instructorField = new JTextField(12);
+        disciplineField = new JTextField(12);
+        dateField = new JTextField(10);
 
-        btnSearch = new JButton("Search");
+        statusComboBox = new JComboBox<>();
 
-        btnClear = new JButton("Clear");
+        statusComboBox.addItem("All");
+        statusComboBox.addItem("PRESENT");
+        statusComboBox.addItem("ABSENT");
+        statusComboBox.addItem("LATE");
 
-        searchPanel.add(new JLabel("Search:"));
-        searchPanel.add(txtSearch);
-        searchPanel.add(btnSearch);
-        searchPanel.add(btnClear);
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        filterPanel.add(new JLabel("Search:"), gbc);
 
-        mainPanel.add(
-                searchPanel,
-                BorderLayout.NORTH
-        );
+        gbc.gridx = 1;
+        filterPanel.add(searchField, gbc);
 
-        // =========================
-        // TABLE
-        // =========================
+        gbc.gridx = 2;
+        filterPanel.add(new JLabel("Instructor:"), gbc);
 
-        String[] columns = {
-                "Attendance ID",
-                "Class ID",
-                "Student ID",
-                "Status",
-                "Date"
+        gbc.gridx = 3;
+        filterPanel.add(instructorField, gbc);
+
+        gbc.gridx = 4;
+        filterPanel.add(new JLabel("Discipline:"), gbc);
+
+        gbc.gridx = 5;
+        filterPanel.add(disciplineField, gbc);
+
+        gbc.gridx = 0;
+        gbc.gridy = 1;
+        filterPanel.add(new JLabel("Status:"), gbc);
+
+        gbc.gridx = 1;
+        filterPanel.add(statusComboBox, gbc);
+
+        gbc.gridx = 2;
+        filterPanel.add(new JLabel("Date:"), gbc);
+
+        gbc.gridx = 3;
+        filterPanel.add(dateField, gbc);
+
+        JButton searchButton = new JButton("Search");
+        JButton clearButton = new JButton("Clear");
+
+        gbc.gridx = 4;
+        filterPanel.add(searchButton, gbc);
+
+        gbc.gridx = 5;
+        filterPanel.add(clearButton, gbc);
+
+        topPanel.add(filterPanel, BorderLayout.CENTER);
+
+        add(topPanel, BorderLayout.NORTH);
+
+        tableModel = new DefaultTableModel(
+                new Object[]{
+                        "Attendance ID",
+                        "Student ID",
+                        "Class ID",
+                        "Instructor",
+                        "Discipline",
+                        "Status",
+                        "Date"
+                }, 0) {
+
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
         };
 
-        tableModel =
-                new DefaultTableModel(columns, 0) {
-
-                    @Override
-                    public boolean isCellEditable(
-                            int row,
-                            int column) {
-
-                        return false;
-                    }
-                };
-
         table = new JTable(tableModel);
+        table.setAutoCreateRowSorter(true);
 
-        table.setRowHeight(28);
+        add(new JScrollPane(table), BorderLayout.CENTER);
 
-        JScrollPane scrollPane =
-                new JScrollPane(table);
+        searchButton.addActionListener(event -> loadRecords());
 
-        mainPanel.add(
-                scrollPane,
-                BorderLayout.CENTER
-        );
+        clearButton.addActionListener(event -> {
+            searchField.setText("");
+            instructorField.setText("");
+            disciplineField.setText("");
+            statusComboBox.setSelectedItem("All");
+            dateField.setText("");
+            loadRecords();
+        });
 
-        add(
-                mainPanel,
-                BorderLayout.CENTER
-        );
-
-
-
-        btnSearch.addActionListener(
-                e -> searchRecords()
-        );
-
-        btnClear.addActionListener(
-                e -> clearSearch()
-        );
-
-        txtSearch.addActionListener(
-                e -> searchRecords()
-        );
-
-        // Load records when panel opens
         loadRecords();
     }
-
-
 
     private void loadRecords() {
 
         tableModel.setRowCount(0);
 
-        List<Attendance> records =
-                attendanceService.getAll();
+        String search = searchField.getText().trim().toLowerCase();
+        String instructorSearch =
+                instructorField.getText().trim().toLowerCase();
+        String disciplineSearch =
+                disciplineField.getText().trim().toLowerCase();
+        String selectedStatus =
+                String.valueOf(statusComboBox.getSelectedItem());
+        String dateSearch =
+                dateField.getText().trim().toLowerCase();
+
+        List<Attendance> records = attendanceService.getAll();
 
         for (Attendance attendance : records) {
 
-            addAttendanceToTable(attendance);
-        }
-    }
+            String attendanceId = safeLower(attendance.getAttendanceId());
+            String studentId = safeLower(attendance.getStudentId());
+            String classId = safeLower(attendance.getClassId());
+            String status = safeLower(String.valueOf(attendance.getStatus()));
+            String attendanceDate =
+                    safeLower(String.valueOf(attendance.getDate()));
 
-    // =========================
-    // SEARCH RECORDS
-    // =========================
+            String instructorId = "";
+            String disciplineName = "";
 
-    private void searchRecords() {
+            ClassSession classSession =
+                    classService.getById(attendance.getClassId());
 
-        String keyword =
-                txtSearch.getText()
-                        .trim()
-                        .toLowerCase();
+            if (classSession != null) {
 
-        if (keyword.isEmpty()) {
+                if (classSession.getInstructorId() != null) {
+                    instructorId =
+                            safeLower(classSession.getInstructorId());
+                }
 
-            loadRecords();
-            return;
-        }
+                if (classSession.getDiscipline() != null) {
+                    disciplineName =
+                            safeLower(
+                                    classSession.getDiscipline().toString()
+                            );
+                }
+            }
 
-        tableModel.setRowCount(0);
+            boolean matchesSearch =
+                    search.isEmpty()
+                            || attendanceId.contains(search)
+                            || studentId.contains(search)
+                            || classId.contains(search);
 
-        List<Attendance> records =
-                attendanceService.getAll();
+            boolean matchesInstructor =
+                    instructorSearch.isEmpty()
+                            || instructorId.contains(instructorSearch);
 
-        for (Attendance attendance : records) {
+            boolean matchesDiscipline =
+                    disciplineSearch.isEmpty()
+                            || disciplineName.contains(disciplineSearch);
 
-            boolean matches =
-                    attendance.getAttendanceId()
-                            .toLowerCase()
-                            .contains(keyword)
-                            || attendance.getClassId()
-                            .toLowerCase()
-                            .contains(keyword)
-                            || attendance.getStudentId()
-                            .toLowerCase()
-                            .contains(keyword)
-                            || attendance.getStatus()
-                            .toString()
-                            .toLowerCase()
-                            .contains(keyword)
-                            || attendance.getDate()
-                            .toString()
-                            .contains(keyword);
+            boolean matchesStatus =
+                    selectedStatus.equals("All")
+                            || status.equalsIgnoreCase(selectedStatus);
 
-            if (matches) {
+            boolean matchesDate =
+                    dateSearch.isEmpty()
+                            || attendanceDate.contains(dateSearch);
 
-                addAttendanceToTable(attendance);
+            if (matchesSearch
+                    && matchesInstructor
+                    && matchesDiscipline
+                    && matchesStatus
+                    && matchesDate) {
+
+                tableModel.addRow(new Object[]{
+                        attendance.getAttendanceId(),
+                        attendance.getStudentId(),
+                        attendance.getClassId(),
+                        classSession != null
+                                ? classSession.getInstructorId()
+                                : "",
+                        classSession != null
+                                ? classSession.getDiscipline()
+                                : "",
+                        attendance.getStatus(),
+                        attendance.getDate()
+                });
             }
         }
     }
 
-    // =========================
-    // CLEAR SEARCH
-    // =========================
-
-    private void clearSearch() {
-
-        txtSearch.setText("");
-
-        loadRecords();
-    }
-
-
-
-    private void addAttendanceToTable(
-            Attendance attendance) {
-
-        tableModel.addRow(
-                new Object[]{
-                        attendance.getAttendanceId(),
-                        attendance.getClassId(),
-                        attendance.getStudentId(),
-                        attendance.getStatus(),
-                        attendance.getDate()
-                }
-        );
+    private String safeLower(String value) {
+        return value == null ? "" : value.toLowerCase();
     }
 }
