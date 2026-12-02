@@ -1,6 +1,8 @@
 package sdams.ui.administrator;
 
 import sdams.enums.Role;
+import sdams.model.AttendanceOfficer;
+import sdams.model.FacilitiesOfficer;
 import sdams.model.Instructor;
 import sdams.model.User;
 import sdams.service.UserService;
@@ -23,6 +25,7 @@ public class ManageStaffPanel extends JPanel {
         this.userService = userService;
 
         setLayout(new BorderLayout(10, 10));
+
         setBorder(
                 BorderFactory.createEmptyBorder(
                         15, 15, 15, 15
@@ -42,27 +45,27 @@ public class ManageStaffPanel extends JPanel {
 
     private void createTopPanel() {
 
-        JPanel topPanel = new JPanel(
-                new BorderLayout(10, 10)
-        );
+        JPanel topPanel =
+                new JPanel(new BorderLayout(10, 10));
 
-        JLabel titleLabel = new JLabel(
-                "Manage Staff"
-        );
+        JLabel titleLabel =
+                new JLabel("Manage Staff");
 
         titleLabel.setFont(
                 new Font("Arial", Font.BOLD, 22)
         );
 
-        JPanel searchPanel = new JPanel(
-                new FlowLayout(FlowLayout.RIGHT)
-        );
+        JPanel searchPanel =
+                new JPanel(new FlowLayout(FlowLayout.RIGHT));
 
-        JLabel searchLabel = new JLabel("Search:");
+        JLabel searchLabel =
+                new JLabel("Search:");
 
-        searchField = new JTextField(20);
+        searchField =
+                new JTextField(20);
 
-        JButton searchButton = new JButton("Search");
+        JButton searchButton =
+                new JButton("Search");
 
         searchButton.addActionListener(
                 e -> searchStaff()
@@ -107,21 +110,20 @@ public class ManageStaffPanel extends JPanel {
                 "Role"
         };
 
-        tableModel = new DefaultTableModel(
-                columns,
-                0
-        ) {
+        tableModel =
+                new DefaultTableModel(columns, 0) {
 
-            @Override
-            public boolean isCellEditable(
-                    int row,
-                    int column
-            ) {
-                return false;
-            }
-        };
+                    @Override
+                    public boolean isCellEditable(
+                            int row,
+                            int column) {
 
-        staffTable = new JTable(tableModel);
+                        return false;
+                    }
+                };
+
+        staffTable =
+                new JTable(tableModel);
 
         staffTable.setSelectionMode(
                 ListSelectionModel.SINGLE_SELECTION
@@ -144,9 +146,10 @@ public class ManageStaffPanel extends JPanel {
 
     private void createButtonPanel() {
 
-        JPanel buttonPanel = new JPanel(
-                new FlowLayout(FlowLayout.RIGHT)
-        );
+        JPanel buttonPanel =
+                new JPanel(
+                        new FlowLayout(FlowLayout.RIGHT)
+                );
 
         JButton addButton =
                 new JButton("Add Staff");
@@ -195,15 +198,26 @@ public class ManageStaffPanel extends JPanel {
 
         tableModel.setRowCount(0);
 
-        List<User> instructors =
-                userService.getByRole(
-                        Role.INSTRUCTOR
-                );
+        List<User> allUsers =
+                userService.getAll();
 
-        for (User user : instructors) {
+        for (User user : allUsers) {
 
-            addUserToTable(user);
+            if (isManagedStaffRole(user.getRole())) {
+                addUserToTable(user);
+            }
         }
+    }
+
+    // =========================
+    // CHECK STAFF ROLE
+    // =========================
+
+    private boolean isManagedStaffRole(Role role) {
+
+        return role == Role.INSTRUCTOR
+                || role == Role.FACILITIES_OFFICER
+                || role == Role.ATTENDANCE_OFFICER;
     }
 
     // =========================
@@ -231,7 +245,9 @@ public class ManageStaffPanel extends JPanel {
     private void searchStaff() {
 
         String keyword =
-                searchField.getText().trim();
+                searchField.getText()
+                        .trim()
+                        .toLowerCase();
 
         tableModel.setRowCount(0);
 
@@ -240,9 +256,7 @@ public class ManageStaffPanel extends JPanel {
 
         for (User user : results) {
 
-            if (user.getRole() ==
-                    Role.INSTRUCTOR) {
-
+            if (isManagedStaffRole(user.getRole())) {
                 addUserToTable(user);
             }
         }
@@ -272,6 +286,15 @@ public class ManageStaffPanel extends JPanel {
         JTextField phoneField =
                 new JTextField();
 
+        JComboBox<Role> roleComboBox =
+                new JComboBox<>(
+                        new Role[]{
+                                Role.INSTRUCTOR,
+                                Role.FACILITIES_OFFICER,
+                                Role.ATTENDANCE_OFFICER
+                        }
+                );
+
         JPanel panel =
                 new JPanel(
                         new GridLayout(0, 2, 8, 8)
@@ -295,11 +318,14 @@ public class ManageStaffPanel extends JPanel {
         panel.add(new JLabel("Phone:"));
         panel.add(phoneField);
 
+        panel.add(new JLabel("Role:"));
+        panel.add(roleComboBox);
+
         int result =
                 JOptionPane.showConfirmDialog(
                         this,
                         panel,
-                        "Add Instructor",
+                        "Add Staff",
                         JOptionPane.OK_CANCEL_OPTION,
                         JOptionPane.PLAIN_MESSAGE
                 );
@@ -328,10 +354,14 @@ public class ManageStaffPanel extends JPanel {
         String phone =
                 phoneField.getText().trim();
 
+        Role role =
+                (Role) roleComboBox.getSelectedItem();
+
         try {
 
-            Instructor instructor =
-                    new Instructor(
+            User newUser =
+                    createStaffUser(
+                            role,
                             id,
                             name,
                             username,
@@ -340,11 +370,11 @@ public class ManageStaffPanel extends JPanel {
                             phone
                     );
 
-            userService.add(instructor);
+            userService.add(newUser);
 
             JOptionPane.showMessageDialog(
                     this,
-                    "Instructor added successfully."
+                    "Staff member added successfully."
             );
 
             loadStaff();
@@ -354,10 +384,64 @@ public class ManageStaffPanel extends JPanel {
             JOptionPane.showMessageDialog(
                     this,
                     e.getMessage(),
-                    "Unable to Add Instructor",
+                    "Unable to Add Staff",
                     JOptionPane.ERROR_MESSAGE
             );
         }
+    }
+
+    // =========================
+    // CREATE STAFF USER
+    // =========================
+
+    private User createStaffUser(
+            Role role,
+            String id,
+            String name,
+            String username,
+            String password,
+            String email,
+            String phone) {
+
+        if (role == Role.INSTRUCTOR) {
+
+            return new Instructor(
+                    id,
+                    name,
+                    username,
+                    password,
+                    email,
+                    phone
+            );
+        }
+
+        if (role == Role.FACILITIES_OFFICER) {
+
+            return new FacilitiesOfficer(
+                    id,
+                    name,
+                    username,
+                    password,
+                    email,
+                    phone
+            );
+        }
+
+        if (role == Role.ATTENDANCE_OFFICER) {
+
+            return new AttendanceOfficer(
+                    id,
+                    name,
+                    username,
+                    password,
+                    email,
+                    phone
+            );
+        }
+
+        throw new IllegalArgumentException(
+                "Invalid staff role."
+        );
     }
 
     // =========================
@@ -373,7 +457,7 @@ public class ManageStaffPanel extends JPanel {
 
             JOptionPane.showMessageDialog(
                     this,
-                    "Please select an instructor first.",
+                    "Please select a staff member first.",
                     "No Selection",
                     JOptionPane.WARNING_MESSAGE
             );
@@ -389,11 +473,12 @@ public class ManageStaffPanel extends JPanel {
         User existing =
                 userService.getById(id);
 
-        if (existing == null) {
+        if (existing == null
+                || !isManagedStaffRole(existing.getRole())) {
 
             JOptionPane.showMessageDialog(
                     this,
-                    "Instructor not found."
+                    "Staff member not found."
             );
 
             return;
@@ -409,6 +494,11 @@ public class ManageStaffPanel extends JPanel {
                         existing.getUsername()
                 );
 
+        JTextField passwordField =
+                new JTextField(
+                        existing.getPassword()
+                );
+
         JTextField emailField =
                 new JTextField(
                         existing.getEmail()
@@ -419,10 +509,18 @@ public class ManageStaffPanel extends JPanel {
                         existing.getPhone()
                 );
 
-        JTextField passwordField =
-                new JTextField(
-                        existing.getPassword()
+        JComboBox<Role> roleComboBox =
+                new JComboBox<>(
+                        new Role[]{
+                                Role.INSTRUCTOR,
+                                Role.FACILITIES_OFFICER,
+                                Role.ATTENDANCE_OFFICER
+                        }
                 );
+
+        roleComboBox.setSelectedItem(
+                existing.getRole()
+        );
 
         JPanel panel =
                 new JPanel(
@@ -447,11 +545,14 @@ public class ManageStaffPanel extends JPanel {
         panel.add(new JLabel("Phone:"));
         panel.add(phoneField);
 
+        panel.add(new JLabel("Role:"));
+        panel.add(roleComboBox);
+
         int result =
                 JOptionPane.showConfirmDialog(
                         this,
                         panel,
-                        "Update Instructor",
+                        "Update Staff",
                         JOptionPane.OK_CANCEL_OPTION,
                         JOptionPane.PLAIN_MESSAGE
                 );
@@ -462,8 +563,12 @@ public class ManageStaffPanel extends JPanel {
 
         try {
 
-            Instructor updated =
-                    new Instructor(
+            Role role =
+                    (Role) roleComboBox.getSelectedItem();
+
+            User updated =
+                    createStaffUser(
+                            role,
                             id,
                             nameField.getText().trim(),
                             usernameField.getText().trim(),
@@ -476,7 +581,7 @@ public class ManageStaffPanel extends JPanel {
 
             JOptionPane.showMessageDialog(
                     this,
-                    "Instructor updated successfully."
+                    "Staff member updated successfully."
             );
 
             loadStaff();
@@ -486,7 +591,7 @@ public class ManageStaffPanel extends JPanel {
             JOptionPane.showMessageDialog(
                     this,
                     e.getMessage(),
-                    "Unable to Update Instructor",
+                    "Unable to Update Staff",
                     JOptionPane.ERROR_MESSAGE
             );
         }
@@ -505,7 +610,7 @@ public class ManageStaffPanel extends JPanel {
 
             JOptionPane.showMessageDialog(
                     this,
-                    "Please select an instructor first.",
+                    "Please select a staff member first.",
                     "No Selection",
                     JOptionPane.WARNING_MESSAGE
             );
@@ -523,10 +628,15 @@ public class ManageStaffPanel extends JPanel {
                         .getValueAt(selectedRow, 1)
                         .toString();
 
+        String role =
+                tableModel
+                        .getValueAt(selectedRow, 5)
+                        .toString();
+
         int confirmation =
                 JOptionPane.showConfirmDialog(
                         this,
-                        "Delete instructor "
+                        "Delete " + role + " "
                                 + name
                                 + " (" + id + ")?",
                         "Confirm Delete",
@@ -546,7 +656,7 @@ public class ManageStaffPanel extends JPanel {
 
             JOptionPane.showMessageDialog(
                     this,
-                    "Instructor deleted successfully."
+                    "Staff member deleted successfully."
             );
 
             loadStaff();
@@ -556,7 +666,7 @@ public class ManageStaffPanel extends JPanel {
             JOptionPane.showMessageDialog(
                     this,
                     e.getMessage(),
-                    "Unable to Delete Instructor",
+                    "Unable to Delete Staff",
                     JOptionPane.ERROR_MESSAGE
             );
         }

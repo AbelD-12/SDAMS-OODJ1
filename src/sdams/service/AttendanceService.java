@@ -28,7 +28,7 @@ public class AttendanceService extends BaseService<Attendance> {
 
     @Override
     protected String getFileName() {
-        return "attendance.txt";
+        return "data/attendance.txt";
     }
 
     @Override
