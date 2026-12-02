@@ -1,7 +1,7 @@
 package sdams.model;
 
 import sdams.enums.Role;
-import javax.swing.JOptionPane;
+import sdams.ui.administrator.AdministratorDashboard;
 
 public class Administrator extends User {
 
@@ -18,10 +18,7 @@ public class Administrator extends User {
 
     @Override
     public void showDashboard() {
-
-        JOptionPane.showMessageDialog(
-                null,
-                "Administrator Dashboard"
-        );
+        AdministratorDashboard dashboard = new AdministratorDashboard();
+        dashboard.setVisible(true);
     }
 }

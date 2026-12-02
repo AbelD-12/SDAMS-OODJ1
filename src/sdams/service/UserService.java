@@ -55,6 +55,15 @@ public class UserService extends BaseService<User> {
         return findByUsername(username) != null;
     }
 
+    public boolean isIdTaken(String id) {
+
+        if (id == null) {
+            return false;
+        }
+
+        return getById(id) != null;
+    }
+
     @Override
     public List<User> search(String keyword) {
 
@@ -83,6 +92,12 @@ public class UserService extends BaseService<User> {
     public void add(User user) {
 
         validateUser(user);
+
+        if (isIdTaken(user.getId())) {
+            throw new InvalidInputException(
+                    "User ID is already taken."
+            );
+        }
 
         if (isUsernameTaken(user.getUsername())) {
             throw new InvalidInputException(
@@ -171,4 +186,5 @@ public class UserService extends BaseService<User> {
         Validator.noPipe(user.getEmail());
         Validator.noPipe(user.getPhone());
     }
+
 }
