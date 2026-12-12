@@ -3,6 +3,7 @@ package sdams.service;
 import sdams.enums.Role;
 import sdams.model.User;
 import sdams.util.InvalidInputException;
+import sdams.util.PasswordUtil;
 import sdams.util.Validator;
 
 import java.util.ArrayList;
@@ -105,6 +106,18 @@ public class UserService extends BaseService<User> {
             );
         }
 
+        /*
+         * Hash the password before saving the user.
+         */
+        if (!PasswordUtil.isHashed(user.getPassword())) {
+
+            user.setPassword(
+                    PasswordUtil.hashPassword(
+                            user.getPassword()
+                    )
+            );
+        }
+
         super.add(user);
     }
 
@@ -121,13 +134,26 @@ public class UserService extends BaseService<User> {
             );
         }
 
-        User sameUsername = findByUsername(user.getUsername());
+        User sameUsername =
+                findByUsername(user.getUsername());
 
         if (sameUsername != null
                 && !sameUsername.getId().equals(user.getId())) {
 
             throw new InvalidInputException(
                     "Username is already taken."
+            );
+        }
+
+        /*
+         * Hash the password before saving the updated user.
+         */
+        if (!PasswordUtil.isHashed(user.getPassword())) {
+
+            user.setPassword(
+                    PasswordUtil.hashPassword(
+                            user.getPassword()
+                    )
             );
         }
 
@@ -156,13 +182,38 @@ public class UserService extends BaseService<User> {
 
     private void validateUser(User user) {
 
-        Validator.requireNotEmpty(user.getName(), "Name");
-        Validator.requireNotEmpty(user.getUsername(), "Username");
-        Validator.requireNotEmpty(user.getPassword(), "Password");
-        Validator.requireNotEmpty(user.getEmail(), "Email");
-        Validator.requireNotEmpty(user.getPhone(), "Phone");
+        Validator.requireNotEmpty(
+                user.getName(),
+                "Name"
+        );
 
-        if (user.getPassword().length() < 6) {
+        Validator.requireNotEmpty(
+                user.getUsername(),
+                "Username"
+        );
+
+        Validator.requireNotEmpty(
+                user.getPassword(),
+                "Password"
+        );
+
+        Validator.requireNotEmpty(
+                user.getEmail(),
+                "Email"
+        );
+
+        Validator.requireNotEmpty(
+                user.getPhone(),
+                "Phone"
+        );
+
+        /*
+         * Do not apply the 6-character check to
+         * an already hashed password.
+         */
+        if (!PasswordUtil.isHashed(user.getPassword())
+                && user.getPassword().length() < 6) {
+
             throw new InvalidInputException(
                     "Password must be at least 6 characters."
             );
@@ -186,5 +237,4 @@ public class UserService extends BaseService<User> {
         Validator.noPipe(user.getEmail());
         Validator.noPipe(user.getPhone());
     }
-
 }
