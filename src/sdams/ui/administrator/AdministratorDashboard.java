@@ -34,6 +34,10 @@ public class AdministratorDashboard extends BaseDashboard {
                 MANAGE_STUDENTS,
                 new ManageStudentPanel(userService)
         );
+        addMenuItem(
+                "System Statistics",
+                new SystemStatisticsPanel()
+        );
 
         addMenuItem(
                 PAYMENT_RECORDS,
